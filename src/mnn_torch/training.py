@@ -1,40 +1,30 @@
-"""Training, config, and fault-recovery sweep logic for the memristive SNN studies.
+"""Training, configuration, and the fault-recovery sweep.
 
-This module owns the *compute* for the publication-scale homeostatic
-fault-recovery study and its two diagnostic slices, woven beside
-:mod:`mnn_torch.models` / :mod:`mnn_torch.effects` (which own the device
-primitives). Nothing here plots inside a core and nothing writes files inside a
-core: the reusable pieces (:func:`make_config`, :func:`train_snn`,
-:func:`evaluate_snn`, :func:`run_condition`, :func:`gate_homeostasis_sweep`,
-:func:`dose_response`, :func:`isolate_collapse`, :func:`precompute_device_params`)
-RETURN plain data. Result I/O and the heavy full-scale drivers live in
-:func:`main` (argparse ``--gate/--dose/--isolate`` x ``--quick/--full``) and are
-routed through :mod:`mnn_torch.paths`, so notebooks and ``python -m
-mnn_torch.training`` agree on where grids land regardless of CWD.
+This module owns the compute for the static and homeostatic studies, beside
+:mod:`mnn_torch.devices` and :mod:`mnn_torch.networks`, which own the device primitives. Nothing
+here plots and nothing here writes a file: the reusable pieces take arguments and return
+structures, and the callers decide where anything lands. ``torch`` is imported inside the
+functions, so importing this module does not drag in the heavy tree.
 
-``torch``/``torchvision`` are imported *lazily* inside the functions so that
-importing :mod:`mnn_torch.training` never drags in the heavy tree.
+Every protocol setting is required rather than defaulted on the study entry points. Defaults on a
+callable that differ from defaults on a CLI are how a campaign silently runs a protocol nobody
+chose.
 
-Science (unchanged from the experiments/ scripts it supersedes)
----------------------------------------------------------------
-A fully connected memristive spiking net (MSNN, 784->100->10) is trained on
-MNIST with the measured SiOx Poole-Frenkel device prior (Eq. forward-g). We
-sweep the device-failure probability ``p`` and the stuck-fault polarity:
+The sweep
+---------
+A fully connected memristive spiking net (MSNN, 784->100->10) is trained on MNIST with the measured
+SiOx Poole-Frenkel device prior. The device-failure probability ``p`` and the stuck-fault polarity
+are swept:
 
-  * stuck-on  : saturated/shorted synapses drive their postsynaptic line
-                HYPERACTIVE -> exactly what the firing-rate homeostatic
-                regulariser (Eq. homeo) suppresses -> recovery SHOULD be large.
-  * stuck-off : dead/open synapses go silent -> the homeostat has nothing to act
-                on -> the mechanism-NEGATIVE control (little/no recovery).
+  * stuck-on  : saturated synapses drive their postsynaptic line hyperactive, which is exactly what
+                the firing-rate homeostatic regulariser suppresses, so recovery should be large.
+  * stuck-off : dead synapses go silent, so the homeostat has nothing to act on. This is the
+                mechanism-negative control, and little or no recovery is the expected result.
 
-For every (polarity, p) cell we train two arms -- homeostasis on vs off -- and
-report the recovery gap (homeo - no_homeo). ``p = 0`` (faults disabled) is the
-clean ceiling and its "recovery" is the generic-regularisation baseline the
-fault-driven recovery must rise above. The mechanism test contrasts peak
-stuck-on recovery against stuck-off, with bootstrap CIs across seeds.
-
-The production entry (spawn Pool, dataset matrix, MCSNN path) folds in behind
-``--full``; the default ``--quick`` runs a tiny in-kernel-safe sweep.
+Every ``(polarity, p)`` cell trains two arms, homeostasis on and off, and reports the recovery gap
+``homeo - no_homeo``. ``p = 0`` disables faults and is the clean ceiling: its "recovery" is the
+generic-regularisation baseline that fault-driven recovery must rise above. The mechanism test
+contrasts peak stuck-on recovery against stuck-off, with bootstrap intervals across seeds.
 """
 from __future__ import annotations
 
@@ -45,7 +35,7 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 
 import numpy as np
 
-from . import paths
+from . import archives as paths
 
 warnings.filterwarnings("ignore")
 
@@ -56,6 +46,13 @@ __all__ = [
     "train_snn",
     "run_condition",
     "precompute_device_params",
+    "STATIC_BASE",
+    "STATIC_CONDITIONS",
+    "STATIC_ARCHS",
+    "static_condition_config",
+    "run_static_cell",
+    "run_static_classification",
+    "run_dense_homeostasis",
     "gate_homeostasis_sweep",
     "dose_response",
     "isolate_collapse",
@@ -68,7 +65,7 @@ __all__ = [
 #
 # The three source scripts (gate_homeostasis_recovery, dose_response,
 # isolate_collapse) each had a near-identical memristive-config builder. They
-# are unified here into one ``make_config`` that PRESERVES every key and value
+# are unified here into one ``make_config`` that preserves every key and value
 # from all three, with the union of their optional knobs exposed as keyword
 # arguments defaulted to each script's original value:
 #
@@ -86,9 +83,9 @@ __all__ = [
 #     Default None => derive as ``prob > 0`` (the gate rule); pass an explicit
 #     bool to reproduce dose (faulty) / isolate (True).
 #   * ``homeostasis_r_th`` / ``homeostasis_n`` / ``homeostasis_threshold``:
-#     identical across all three (0.8 / 1.0 / 5); kept as defaults.
+#     Identical across all three (0.8 / 1.0 / 5); kept as defaults.
 #   * ``pf_frozen_variability``: gate set it True (fixed-device reading); dose/
-#     isolate omitted it (layer default). Default None => omit unless requested.
+#     Isolate omitted it (layer default). Default None => omit unless requested.
 # ==========================================================================
 def make_config(dev_params, *, prob, homeo, nonlinear=True,
                 disturb_mode="device_fixed", stuck_polarity=None,
@@ -121,12 +118,12 @@ def make_config(dev_params, *, prob, homeo, nonlinear=True,
         "pf_intercepts": intercepts,
         "pf_covariance": cov,
         "pf_stochastic": True,
-        # faults (swept).
+        # Faults (swept).
         "disturb_conductance": disturb_conductance,
         "disturb_mode": disturb_mode,
         "disturbance_probability": float(prob),
         "disturbance_sigma_g": 0.5,
-        # homeostasis (sigmoidal firing-rate regulariser, Eq. homeo).
+        # Homeostasis (sigmoidal firing-rate regulariser, Eq. homeo).
         "homeostasis_dropout": homeo,
         "homeostasis_mode": "regulariser",
         "homeostasis_r_th": homeostasis_r_th,
@@ -160,7 +157,7 @@ def _make_config(dev_params, *, prob, homeo, disturb_mode="device_fixed",
 # Evaluate / train (shared by every arm)
 # ==========================================================================
 def _move_to_device(tensor, device):
-    """Move a batch to ``device`` and use asynchronous copies for pinned CUDA data."""
+    """Move a batch to ``device`` and use asynchronous copies for pinned cuda data."""
     device_type = getattr(device, "type", str(device).split(":", 1)[0])
     return tensor.to(device, non_blocking=(device_type == "cuda"))
 
@@ -202,7 +199,7 @@ def train_snn(cfg, loaders, device, *, seed, epochs, num_steps, lr):
     import torch
     import torch.nn as nn
 
-    from .models import MSNN
+    from .networks import MSNN
 
     torch.manual_seed(seed)
     np.random.seed(seed)
@@ -218,7 +215,7 @@ def train_snn(cfg, loaders, device, *, seed, epochs, num_steps, lr):
             x = _move_to_device(x.view(x.shape[0], -1), device)
             y = _move_to_device(y, device)
             spk, _ = net(x)
-            loss = loss_fn(spk.sum(dim=0), y)  # rate-coded CE on summed spikes
+            loss = loss_fn(spk.sum(dim=0), y)  # Rate-coded ce on summed spikes
             opt.zero_grad()
             loss.backward()
             opt.step()
@@ -241,8 +238,8 @@ def run_condition(job):
     import torch
     import torch.nn as nn
 
-    from .data import mnist_loaders
-    from .models import MSNN
+    from .datasets import mnist_loaders
+    from .networks import MSNN
 
     if job["threads"]:
         torch.set_num_threads(job["threads"])
@@ -269,9 +266,13 @@ def run_condition(job):
             batch_size=job["batch_size"], shuffle=False,
         )
     else:
+        # ``dataset`` defaults to "mnist", so every pre-existing caller is
+        # byte-identical; it exists so the dense homeostasis arm can also be run
+        # on Fashion-MNIST without a second copy of this loop.
         train_loader, test_loader = mnist_loaders(
             job["data"], seed=job["seed"], batch_size=job["batch_size"],
-            train_subset=job["train_subset"], test_subset=job["test_subset"])
+            train_subset=job["train_subset"], test_subset=job["test_subset"],
+            dataset=job.get("dataset", "mnist"))
     net = MSNN(28 * 28, 100, 10, num_steps=job["num_steps"], beta=0.95,
                memristive_config=cfg).to(device)
     opt = torch.optim.Adam(net.parameters(), lr=job["lr"])
@@ -282,7 +283,7 @@ def run_condition(job):
             x = _move_to_device(x.view(x.shape[0], -1), device)
             y = _move_to_device(y, device)
             spk, _ = net(x)
-            loss = loss_fn(spk.sum(dim=0), y)  # rate-coded CE on summed spikes
+            loss = loss_fn(spk.sum(dim=0), y)  # Rate-coded ce on summed spikes
             opt.zero_grad()
             loss.backward()
             opt.step()
@@ -299,28 +300,28 @@ def run_condition(job):
 
 
 # ==========================================================================
-# Device-parameter precompute (fit the SiOx prior ONCE)
+# Device-parameter precompute (fit the SiOx prior once)
 # ==========================================================================
-def precompute_device_params(data_dir=None):
-    """Fit the SiOx device parameters ONCE; return the 8-tuple broadcast to workers.
+def precompute_device_params(data_dir=None, k_V=0.5):
+    """Fit the SiOx device parameters once; return the 8-tuple broadcast to workers.
 
-    Reads the bundled multistate ``.mat`` via :func:`mnn_torch.paths.device_data_mat`
+    Reads the bundled multistate ``.mat`` via :func:`mnn_torch.archives.device_data_mat`
     (``data_dir`` overrides the directory), fits ``G_off/G_on`` and the
     Poole-Frenkel regression, and returns
     ``(G_off, G_on, R, c, d_epsilon, pf_slopes, pf_intercepts, pf_covariance)``.
     """
     from .devices import load_SiOx_multistate
-    from .effects import (
-        compute_PooleFrenkel_parameters,
-        compute_PooleFrenkel_regression_parameters,
-    )
+    from .devices import compute_PooleFrenkel_parameters, compute_PooleFrenkel_regression_parameters
 
     if data_dir is None:
         mat = str(paths.device_data_mat())
     else:
         mat = os.path.join(str(data_dir), "SiO_x-multistate-data.mat")
     exp = load_SiOx_multistate(mat)
-    G_off, G_on, R, c, d_eps = compute_PooleFrenkel_parameters(exp)
+    # Reference conductance must be taken at the read voltage: see
+    # Compute_PooleFrenkel_parameters. Extracting it at 0.1 V while reading at k_V=0.5 V
+    # Inflated every layer output 3-9x and trained the network saturated.
+    G_off, G_on, R, c, d_eps = compute_PooleFrenkel_parameters(exp, ref_voltage=0.1)
     slopes, intercepts, cov = compute_PooleFrenkel_regression_parameters(R, c, d_eps)
     return (G_off, G_on, R, c, d_eps, slopes, intercepts, cov)
 
@@ -352,8 +353,7 @@ def pick_device(requested):
 
 
 def _boot_ci(vals, n_boot=10000, seed=0):
-    """95% bootstrap CI of the mean (percentile method). Lifted from
-    entry_gate_sweep._boot_ci."""
+    """95% bootstrap CI of the mean (percentile method)."""
     vals = np.asarray(vals, dtype=float)
     if len(vals) < 2:
         v = float(vals.mean()) if len(vals) else float("nan")
@@ -364,7 +364,7 @@ def _boot_ci(vals, n_boot=10000, seed=0):
 
 
 # ==========================================================================
-# Gate-sweep CORE (serial, returns plain data -- for the in-kernel quick run)
+# Gate-sweep core (serial, returns plain data -- for the in-kernel quick run)
 # ==========================================================================
 def gate_homeostasis_sweep(*, dev_params=None, data_dir=None, seeds=(0,),
                            probs=(0.0, 0.1, 0.2, 0.3, 0.4, 0.5),
@@ -372,7 +372,7 @@ def gate_homeostasis_sweep(*, dev_params=None, data_dir=None, seeds=(0,),
                            epochs=4, num_steps=8, train_subset=6000,
                            test_subset=2000, batch_size=64, lr=5e-4,
                            device="cpu", threads=0, workers=1, verbose=True):
-    """Run the homeostatic fault-recovery sweep and RETURN the result grid dict.
+    """Run the homeostatic fault-recovery sweep and return the result grid dict.
 
     Serial by default (``workers=1``) so it is safe to call in a notebook kernel;
     ``workers>1`` fans the independent (seed x polarity x prob x arm) cells out
@@ -411,7 +411,7 @@ def gate_homeostasis_sweep(*, dev_params=None, data_dir=None, seeds=(0,),
               f"({len(seeds)} seeds x {len(polarities)} polarities x "
               f"{len(probs)} probs x 2 arms)")
 
-    # results[(polarity, 'homeo'|'no')] -> (n_seeds, n_probs)
+    # Results[(polarity, 'homeo'|'no')] -> (n_seeds, n_probs)
     acc = {}
     for pol in polarities:
         acc[(pol, "homeo")] = np.zeros((len(seeds), len(probs)))
@@ -462,7 +462,7 @@ def gate_homeostasis_sweep(*, dev_params=None, data_dir=None, seeds=(0,),
         rec_on = acc[("on", "homeo")] - acc[("on", "no")]
         rec_off = acc[("off", "homeo")] - acc[("off", "no")]
         j_on = max(fault_j, key=lambda j: rec_on[:, j].mean())
-        diff = rec_on[:, j_on] - rec_off[:, j_on]   # paired by seed
+        diff = rec_on[:, j_on] - rec_off[:, j_on]   # Paired by seed
         dlo, dhi = _boot_ci(diff, seed=99)
         if dlo > 0:
             verdict = "MECHANISM-SPECIFIC (on > off, CI excludes 0)"
@@ -512,12 +512,12 @@ def _print_gate_summary(grid):
 
 
 # ==========================================================================
-# Dose-response CORE (single fault rate; returns plain data)
+# Dose-response core (single fault rate; returns plain data)
 # ==========================================================================
 def dose_response(rate, *, dev_params=None, data_dir=None, seed=0, epochs=5,
                   num_steps=5, train_subset=4000, test_subset=1500,
                   batch_size=64, lr=5e-4, device=None, verbose=True):
-    """Dose-response slice at ONE device-failure ``rate``; RETURN the result dict.
+    """Dose-response slice at one device-failure ``rate``; return the result dict.
 
     ``rate == 0`` produces the fault-rate-independent reference conditions
     (``ideal`` / ``ideal+homeo``); ``rate > 0`` measures ``faulty`` /
@@ -533,7 +533,7 @@ def dose_response(rate, *, dev_params=None, data_dir=None, seed=0, epochs=5,
     if dev_params is None:
         dev_params = precompute_device_params(data_dir)
 
-    from .data import ensure_mnist, mnist_loaders
+    from .datasets import ensure_mnist, mnist_loaders
     data = ensure_mnist(data_dir)
     loaders = mnist_loaders(data, seed=seed, batch_size=batch_size,
                             train_subset=train_subset, test_subset=test_subset)
@@ -565,7 +565,7 @@ def dose_response(rate, *, dev_params=None, data_dir=None, seed=0, epochs=5,
 
 
 # ==========================================================================
-# Isolate-collapse CORE (one (map, mode) combination; returns plain data)
+# Isolate-collapse core (one (map, mode) combination; returns plain data)
 # ==========================================================================
 def isolate_collapse(map, mode, *, dev_params=None, data_dir=None, rate=0.5,
                      seed=0, epochs=5, num_steps=5, train_subset=4000,
@@ -576,7 +576,7 @@ def isolate_collapse(map, mode, *, dev_params=None, data_dir=None, rate=0.5,
     ``map`` in {"pf", "ohmic"} toggles the forward map (Poole-Frenkel vs Ohmic
     ``I=V*G``); ``mode`` in {"device", "fixed"} toggles the disturbance sampler.
     Measures ``faulty`` / ``faulty+homeo`` at fixed ``rate`` and their
-    ``recovery``. RETURNS the result dict (no file I/O). CPU by default, matching
+    ``recovery``. returns the result dict (no file I/O). CPU by default, matching
     the parallel-on-CPU dose sweep.
     """
     import torch
@@ -586,7 +586,7 @@ def isolate_collapse(map, mode, *, dev_params=None, data_dir=None, rate=0.5,
     if dev_params is None:
         dev_params = precompute_device_params(data_dir)
 
-    from .data import ensure_mnist, mnist_loaders
+    from .datasets import ensure_mnist, mnist_loaders
     data = ensure_mnist(data_dir)
     loaders = mnist_loaders(data, seed=seed, batch_size=batch_size,
                             train_subset=train_subset, test_subset=test_subset)
@@ -610,6 +610,413 @@ def isolate_collapse(map, mode, *, dev_params=None, data_dir=None, rate=0.5,
 
 
 # ==========================================================================
+# Static classification (MSNN / MCSNN x ideal / Poole-Frenkel)
+#
+# The producer of the deposited static archive, as a callable rather than as a
+# notebook cell: the training loop, the config builder and the evaluation are the
+# ones the archive was produced by, and they take explicit protocol arguments, a
+# ``dataset`` axis, and a picklable worker so seeds can be run in parallel.
+#
+# Why this does not call make_config. The notebook's static config emits a
+# strictly smaller key set than :func:`make_config`: no ``disturb_mode``, no
+# ``disturbance_probability`` / ``disturbance_sigma_g``, and none of the four
+# ``homeostasis_*`` keys. Those extra keys are very probably inert while
+# ``disturb_conductance`` and ``homeostasis_dropout`` are both False -- but "very
+# probably" is not a basis for regenerating a published archive, so the original
+# builder is preserved and the two coexist deliberately.
+#
+# Why the loss differs from run_condition. Static sums cross-entropy over the
+# membrane potential at every timestep; :func:`run_condition` takes one
+# cross-entropy on the summed spike count. Both are inherited from their own
+# source scripts and both are load-bearing for their own published numbers. Do
+# not unify them.
+# ==========================================================================
+
+#: Architecture constants shared by every static condition.
+STATIC_BASE = {
+    "beta": 0.95, "lr": 5e-4, "num_hidden": 100,
+    "conv_kernels": 5, "conv1": 12, "conv2": 64, "max_pooling": 2,
+    "disturb_probability": 0.5, "disturb_sigma_g": 0.5,
+}
+
+#: The recorded static conditions, with the config each one selects.
+STATIC_CONDITIONS = {
+    "ideal": "ideal=True",
+    "memristive_pf": "nonlinear Poole-Frenkel I-V with frozen device variability",
+    "fault": "memristive_pf plus fixed conductance disturbance",
+}
+
+#: Architecture keys, as the archive schema spells them.
+STATIC_ARCHS = ("fc", "conv")
+
+
+def static_condition_config(condition, dev_params, base=None):
+    """Memristive config for one static condition. Verbatim; see the block note."""
+    base = STATIC_BASE if base is None else base
+    if condition == "ideal":
+        return {"ideal": True}
+    G_off, G_on, R, c, d_eps, slopes, intercepts, cov = dev_params
+    config = {
+        "ideal": False, "k_V": 0.5, "G_off": float(G_off), "G_on": float(G_on),
+        "R": R, "c": c, "d_epsilon": d_eps, "nonlinear": True,
+        "pf_slopes": slopes, "pf_intercepts": intercepts, "pf_covariance": cov,
+        "pf_stochastic": True, "pf_frozen_variability": True,
+        "homeostasis_dropout": False,
+    }
+    if condition == "memristive_pf":
+        config["disturb_conductance"] = False
+    elif condition == "fault":
+        config.update(disturb_conductance=True, disturb_mode="device_fixed",
+                      disturbance_probability=base["disturb_probability"],
+                      disturbance_sigma_g=base["disturb_sigma_g"])
+    else:
+        raise ValueError(f"unknown static condition {condition!r}; expected one "
+                         f"of {sorted(STATIC_CONDITIONS)}")
+    return config
+
+
+def _build_static_net(arch, condition, dev_params, budget, device):
+    from snntorch import surrogate
+
+    from .networks import MCSNN, MSNN
+    config = static_condition_config(condition, dev_params, budget)
+    if arch == "fc":
+        return MSNN(28 * 28, budget["num_hidden"], 10,
+                    num_steps=budget["num_steps"], beta=budget["beta"],
+                    memristive_config=config).to(device)
+    if arch != "conv":
+        raise ValueError(f"unknown arch {arch!r}; expected one of {STATIC_ARCHS}")
+    return MCSNN(
+        beta=budget["beta"], spike_grad=surrogate.fast_sigmoid(slope=25),
+        num_steps=budget["num_steps"], batch_size=budget["batch_size"],
+        num_kernels=budget["conv_kernels"], num_conv1=budget["conv1"],
+        num_conv2=budget["conv2"], max_pooling=budget["max_pooling"],
+        num_outputs=10, memristive_config=config,
+    ).to(device)
+
+
+def _static_forward(net, arch, images):
+    """``(spikes, membrane)``. The dense arm flattens; the conv arm does not."""
+    out = net(images.view(images.shape[0], -1)) if arch == "fc" else net(images)
+    return out[0], out[1]
+
+
+def _evaluate_static(net, arch, loader, device, loss_fn, num_steps):
+    import torch
+    net.eval()
+    correct = total = batches = 0
+    loss_sum = 0.0
+    with torch.no_grad():
+        for images, labels in loader:
+            images = _move_to_device(images, device)
+            labels = _move_to_device(labels, device)
+            spikes, membrane = _static_forward(net, arch, images)
+            loss_sum += sum(loss_fn(membrane[t], labels)
+                            for t in range(num_steps)).item()
+            correct += (spikes.sum(0).argmax(1) == labels).sum().item()
+            total += labels.shape[0]
+            batches += 1
+    return 100.0 * correct / total, loss_sum / batches
+
+
+def _static_loaders(job, device):
+    """Loaders for one static cell. The array path needs no dataset and is deterministic."""
+    import torch
+    seed, budget = job["seed"], job["budget"]
+    if job.get("fixture_arrays") is not None:
+        from torch.utils.data import DataLoader, TensorDataset
+        fx = job["fixture_arrays"]
+        ds = TensorDataset(torch.as_tensor(fx["x"], dtype=torch.float32),
+                           torch.as_tensor(fx["y"], dtype=torch.long))
+        return (DataLoader(ds, batch_size=budget["batch_size"], shuffle=True,
+                           drop_last=True,
+                           generator=torch.Generator().manual_seed(seed)),
+                DataLoader(ds, batch_size=budget["batch_size"], shuffle=False,
+                           drop_last=True))
+    from .datasets import image_loaders
+    return image_loaders(
+        job["data_dir"], seed=seed, batch_size=budget["batch_size"],
+        train_subset=budget["train_subset"], test_subset=budget["test_subset"],
+        num_workers=0, pin_memory=(getattr(device, "type", "cpu") == "cuda"),
+        dataset=job["dataset"])
+
+
+def run_static_cell(job):
+    """Train + evaluate one static cell. Picklable, for a ProcessPool.
+
+    Returns ``job`` plus ``acc_hist`` and ``loss_hist``, one entry per epoch, so
+    the caller can assemble the archive's ``(n_seeds, n_epochs)`` histories
+    without this worker knowing the grid it belongs to.
+    """
+    import time
+
+    import torch
+    import torch.nn as nn
+
+    t0 = time.time()
+    if job.get("threads"):
+        torch.set_num_threads(int(job["threads"]))
+    device = torch.device(job["device"])
+    budget = job["budget"]
+
+    torch.manual_seed(job["seed"])
+    np.random.seed(job["seed"])
+    train_loader, test_loader = _static_loaders(job, device)
+    net = _build_static_net(job["arch"], job["condition"], job["dev_params"],
+                            budget, device)
+    opt = torch.optim.Adam(net.parameters(), lr=budget["lr"])
+    loss_fn = nn.CrossEntropyLoss()
+
+    acc_hist, loss_hist = [], []
+    for _ in range(int(budget["epochs"])):
+        net.train()
+        for images, labels in train_loader:
+            images = _move_to_device(images, device)
+            labels = _move_to_device(labels, device)
+            _, membrane = _static_forward(net, job["arch"], images)
+            # CE summed over the membrane trace, not on summed spikes -- see the
+            # section note; this is what produced the recorded histories.
+            loss = sum(loss_fn(membrane[t], labels)
+                       for t in range(int(budget["num_steps"])))
+            opt.zero_grad()
+            loss.backward()
+            opt.step()
+        acc, test_loss = _evaluate_static(net, job["arch"], test_loader, device,
+                                          loss_fn, int(budget["num_steps"]))
+        acc_hist.append(acc)
+        loss_hist.append(test_loss)
+
+    out = {k: v for k, v in job.items()
+           if k not in ("dev_params", "fixture_arrays")}
+    out.update(acc_hist=acc_hist, loss_hist=loss_hist,
+               wall_seconds=time.time() - t0)
+    return out
+
+
+def _assemble_static(done, archs, conditions, seed_order):
+    """Per-cell results -> the archive's ``(n_seeds, n_epochs)`` histories.
+
+    Extracted so the missing-cell guard is reachable from a test. A dropped cell
+    must raise: silently returning a short history would give the figure code a
+    ragged array and the validator a wrong seed count, which is the failure mode
+    that looks like a real result.
+    """
+    out = {}
+    for a in archs:
+        out[a] = {}
+        for c in conditions:
+            cells = {r["seed"]: r for r in done
+                     if r["arch"] == a and r["condition"] == c}
+            missing = [s for s in seed_order if s not in cells]
+            if missing:
+                raise RuntimeError(f"static {a}/{c}: no result for seeds {missing}")
+            lengths = {len(cells[s]["acc_hist"]) for s in seed_order}
+            if len(lengths) != 1:
+                raise RuntimeError(
+                    f"static {a}/{c}: seeds disagree on epoch count {sorted(lengths)}")
+            out[a][c] = {
+                "acc_hist": [cells[s]["acc_hist"] for s in seed_order],
+                "loss_hist": [cells[s]["loss_hist"] for s in seed_order],
+            }
+    return out
+
+
+def run_static_classification(*, epochs, num_steps, batch_size, train_subset,
+                              test_subset, seeds=(0, 1, 2),
+                              archs=STATIC_ARCHS,
+                              conditions=("ideal", "memristive_pf"),
+                              dataset="mnist", dev_params=None, data_dir=None,
+                              device="cpu", lr=None, base=None, workers=1,
+                              threads=0, fixture_arrays=None, verbose=True):
+    """Static classification across ``archs`` x ``conditions`` x ``seeds``.
+
+    Returns the recorded archive schema::
+
+        {arch: {condition: {"acc_hist": [[...] * n_seeds],
+                            "loss_hist": [[...] * n_seeds]}},
+         "config": {...}, "wall_seconds": float}
+
+    So the shipped validator and the figure code keep working unchanged.
+
+    Every protocol setting is required, not defaulted: ``epochs``, ``num_steps``,
+    ``batch_size``, ``train_subset`` and ``test_subset`` have no defaults on
+    purpose. Defaults on a callable that differ from defaults on a CLI are
+    exactly how a campaign silently runs a protocol nobody chose. Pass
+    ``train_subset=None`` for the full split.
+    """
+    import time
+
+    from concurrent.futures import ProcessPoolExecutor
+
+    t0 = time.time()
+    budget = dict(STATIC_BASE if base is None else base)
+    if lr is not None:
+        budget["lr"] = float(lr)
+    budget.update(epochs=int(epochs), num_steps=int(num_steps),
+                  batch_size=int(batch_size), train_subset=train_subset,
+                  test_subset=test_subset)
+    if dev_params is None:
+        dev_params = precompute_device_params(data_dir)
+    data_dir = str(paths.cache_dir() if data_dir is None else data_dir)
+
+    jobs = [
+        {"arch": a, "condition": c, "seed": int(s), "budget": budget,
+         "dataset": dataset, "data_dir": data_dir, "device": device,
+         "threads": threads, "dev_params": dev_params,
+         "fixture_arrays": fixture_arrays}
+        for a in archs for c in conditions for s in seeds
+    ]
+    if verbose:
+        print(f"[static] {len(jobs)} cells: {list(archs)} x {list(conditions)} "
+              f"x {len(list(seeds))} seeds, {budget['epochs']} epochs, "
+              f"train_subset={budget['train_subset']}, device={device}, "
+              f"workers={workers}", flush=True)
+
+    if workers and int(workers) > 1:
+        import multiprocessing as mp
+        ctx = mp.get_context("spawn")
+        with ProcessPoolExecutor(max_workers=int(workers),
+                                 mp_context=ctx) as pool:
+            done = list(pool.map(run_static_cell, jobs))
+    else:
+        done = [run_static_cell(j) for j in jobs]
+
+    seed_order = [int(s) for s in seeds]
+    out = _assemble_static(done, archs, conditions, seed_order)
+    out["config"] = {
+        "seeds": seed_order, "archs": list(archs),
+        "conditions": {c: STATIC_CONDITIONS[c] for c in conditions},
+        "dataset": dataset, "device": device,
+        **{k: budget[k] for k in (
+            "epochs", "num_steps", "beta", "lr", "batch_size", "train_subset",
+            "test_subset", "num_hidden", "conv_kernels", "conv1", "conv2",
+            "max_pooling", "disturb_probability", "disturb_sigma_g")},
+    }
+    out["wall_seconds"] = time.time() - t0
+    out["cell_wall_seconds"] = {
+        f"{r['arch']}|{r['condition']}|{r['seed']}": r["wall_seconds"]
+        for r in done
+    }
+    if verbose:
+        print(f"[static] done in {out['wall_seconds'] / 60:.1f} min", flush=True)
+    return out
+
+
+# ==========================================================================
+# Dense homeostasis benefit at zero fault probability
+#
+# This is the architecture-benefit arm, and it is a different measurement from
+# :func:`gate_homeostasis_sweep`, whose axes are fault probability and stuck
+# Polarity. Here the fault probability is pinned at zero -- so the disturbance
+# path is genuinely disabled rather than sampled at p=0 -- and the only contrast
+# is homeostasis off versus on, paired within seed.
+#
+# It routes through :func:`run_condition` deliberately, so the config path and
+# the summed-spike loss are identical to the ones that produced the recorded
+# Benefit. Nothing about the fit is re-implemented here; this function only
+# builds the grid and pairs the arms.
+# ==========================================================================
+def run_dense_homeostasis(*, epochs, num_steps, batch_size, train_subset,
+                          test_subset, datasets=("mnist", "fashion-mnist"),
+                          seeds=range(20), prob=0.0, lr=5e-4,
+                          dev_params=None, data_dir=None, device="cpu",
+                          stuck_polarity=None, workers=1, threads=0,
+                          fixture=None, verbose=True):
+    """Paired homeostasis-off/on benefit on a dense MSNN, per dataset.
+
+    Returns::
+
+        {dataset: {"seeds": [...],
+                   "off": [acc per seed], "on": [acc per seed],
+                   "benefit": float, "ci95": [lo, hi],
+                   "per_seed_benefit": [...]}} plus "config" and "wall_seconds"
+
+    The interval is a percentile bootstrap over the paired per-seed differences,
+    which is the same estimator the recorded benefit used. Protocol arguments are
+    required rather than defaulted, for the reason given on
+    :func:`run_static_classification`.
+
+    ``fixture`` runs the same driver on arrays the caller supplies instead of a full split, which
+    is how a quick pass and a full pass stay one code path rather than two. It is passed straight
+    to :func:`run_condition` and is deliberately absent from the recorded config: what scale a run
+    used belongs to the run's own summary, not to the protocol description.
+
+    ``stuck_polarity`` defaults to ``None``, not to the gate sweep's ``"split"``.
+    At ``prob == 0`` the disturbance path is disabled, so a stuck polarity is
+    inert -- but passing one still writes ``disturbance_stuck_polarity`` into the
+    config, and the config the deposited architecture-benefit result was produced
+    under does not carry that key. ``None`` omits it, which makes this config
+    byte-identical to that one (asserted in ``tests/test_producers.py``).
+    """
+    import time
+
+    from concurrent.futures import ProcessPoolExecutor
+
+    t0 = time.time()
+    if dev_params is None:
+        dev_params = precompute_device_params(data_dir)
+    data_dir = str(paths.cache_dir() if data_dir is None else data_dir)
+    seed_order = [int(s) for s in seeds]
+
+    jobs = [
+        {"dataset": ds, "seed": s, "homeo": homeo, "prob": float(prob),
+         "disturb_mode": "device_fixed", "stuck_polarity": stuck_polarity,
+         "epochs": int(epochs), "num_steps": int(num_steps),
+         "batch_size": int(batch_size), "lr": float(lr),
+         "train_subset": train_subset, "test_subset": test_subset,
+         "data": data_dir, "device": device, "threads": threads,
+         "dev_params": dev_params, "fixture": fixture}
+        for ds in datasets for s in seed_order for homeo in (False, True)
+    ]
+    if verbose:
+        print(f"[homeo] {len(jobs)} fits: {list(datasets)} x {len(seed_order)} "
+              f"seeds x off/on, p={prob}, {epochs} epochs, "
+              f"train_subset={train_subset}, device={device}, workers={workers}",
+              flush=True)
+
+    if workers and int(workers) > 1:
+        import multiprocessing as mp
+        ctx = mp.get_context("spawn")
+        with ProcessPoolExecutor(max_workers=int(workers),
+                                 mp_context=ctx) as pool:
+            done = list(pool.map(run_condition, jobs))
+    else:
+        done = [run_condition(j) for j in jobs]
+
+    out = {}
+    for ds in datasets:
+        acc = {}
+        for r in done:
+            if r["dataset"] == ds:
+                acc[(r["seed"], bool(r["homeo"]))] = float(r["acc"])
+        missing = [(s, h) for s in seed_order for h in (False, True)
+                   if (s, h) not in acc]
+        if missing:
+            raise RuntimeError(f"homeostasis {ds}: missing cells {missing}")
+        off = [acc[(s, False)] for s in seed_order]
+        on = [acc[(s, True)] for s in seed_order]
+        diff = [b - a for a, b in zip(off, on)]
+        lo, hi = _boot_ci(diff)
+        out[ds] = {"seeds": seed_order, "off": off, "on": on,
+                   "per_seed_benefit": diff,
+                   "benefit": float(np.mean(diff)), "ci95": [lo, hi]}
+        if verbose:
+            print(f"[homeo] {ds}: benefit = {np.mean(diff):+.2f}% "
+                  f"[{lo:+.2f}, {hi:+.2f}]", flush=True)
+    out["config"] = {
+        "datasets": list(datasets), "seeds": seed_order, "prob": float(prob),
+        "epochs": int(epochs), "num_steps": int(num_steps),
+        "batch_size": int(batch_size), "lr": float(lr),
+        "train_subset": train_subset, "test_subset": test_subset,
+        "device": device, "stuck_polarity": stuck_polarity,
+        "arms": "homeostasis_dropout False vs True",
+        "interval": "percentile bootstrap over paired per-seed differences",
+    }
+    out["wall_seconds"] = time.time() - t0
+    return out
+
+
+# ==========================================================================
 # CLI drivers (argparse dispatch; result I/O routed through paths)
 # ==========================================================================
 def _gate_main(args):
@@ -618,17 +1025,16 @@ def _gate_main(args):
     import json
 
     if args.full:
-        # Production entry: the entry_gate_sweep spawn-Pool / dataset-matrix /
-        # MCSNN path lives in a dedicated function so the heavy imports (spawn
-        # multiprocessing) stay out of the quick path.
+        # The spawn-Pool / dataset-matrix / MCSNN path lives in a dedicated function so
+        # the heavy imports (spawn multiprocessing) stay out of the quick path.
         return _gate_full(args)
 
     # ---- quick, in-kernel-safe sweep (serial by default) ----
     workers = args.workers if args.workers and args.workers > 1 else 1
     device = "cpu" if workers > 1 else pick_device(args.device)
 
-    from .data import ensure_mnist
-    data = ensure_mnist()  # download MNIST once into paths.data_dir()
+    from .datasets import ensure_mnist
+    data = ensure_mnist()  # Download MNIST once into paths.data_dir()
     dev_params = precompute_device_params()
     print(f"[gate] SiOx fit: G_off={dev_params[0]:.3e} G_on={dev_params[1]:.3e} "
           f"slopes={np.round(dev_params[5], 3)}")
@@ -644,7 +1050,7 @@ def _gate_main(args):
     _print_gate_summary(grid)
 
     paths.save_result("gate_sweep_results.npy", grid)
-    # summary JSON + CSV mirror the production schema (under paths.results_dir()).
+    # Summary JSON + CSV mirror the production schema (under paths.results_dir()).
     _write_gate_outputs(grid, git_commit())
     print(f"\n[gate] wrote gate_sweep_results.npy + gate_sweep_summary.json + "
           f"gate_sweep_results.csv to {paths.results_dir()}")
@@ -657,7 +1063,7 @@ def _write_gate_outputs(grid, commit):
     import json
 
     rdir = paths.results_dir()
-    # summary JSON (per-polarity cells + mechanism test), production schema.
+    # Summary JSON (per-polarity cells + mechanism test), production schema.
     summary = {}
     for pol in grid["polarities"]:
         summary[pol] = grid["summary"][pol]["cells"]
@@ -669,7 +1075,7 @@ def _write_gate_outputs(grid, commit):
     with open(rdir / "gate_sweep_summary.json", "w") as f:
         json.dump(summary, f, indent=2)
 
-    # long-format CSV (one row per polarity x seed x prob), provenance columns.
+    # Long-format CSV (one row per polarity x seed x prob), provenance columns.
     acc = grid["acc"]
     seeds = grid["seed_values"]
     rows = []
@@ -697,16 +1103,16 @@ def _write_gate_outputs(grid, commit):
 def _gate_full(args):
     """Production gate sweep: spawn-Pool, multi-seed, publication grid.
 
-    Folds in the entry_gate_sweep fan-out (many seeds x fault grid x polarity x
-    arm, bootstrap CIs, mechanism test) using this module's picklable
-    :func:`run_condition` worker over a ProcessPool. Writes gate_sweep.npy +
+    The full fan-out -- many seeds x fault grid x polarity x arm, bootstrap CIs and the
+    mechanism test -- over this module's picklable :func:`run_condition` worker on a
+    ProcessPool. Writes gate_sweep.npy +
     gate_sweep_summary.json + gate_sweep_results.csv via paths.
     """
     workers = args.workers if args.workers and args.workers > 0 else max(
         1, (os.cpu_count() or 4) - 2)
     device = "cpu" if workers > 1 else pick_device(args.device)
 
-    from .data import ensure_mnist
+    from .datasets import ensure_mnist
     data = ensure_mnist()
     dev_params = precompute_device_params()
     print(f"[gate] SiOx fit: G_off={dev_params[0]:.3e} G_on={dev_params[1]:.3e} "
@@ -735,7 +1141,7 @@ def _dose_main(args):
     data/results/dose/<rate>.json."""
     import json
 
-    from .data import ensure_mnist
+    from .datasets import ensure_mnist
     ensure_mnist()
     dev_params = precompute_device_params()
 
@@ -761,7 +1167,7 @@ def _isolate_main(args):
     data/results/isolate/<map>_<mode>.json."""
     import json
 
-    from .data import ensure_mnist
+    from .datasets import ensure_mnist
     ensure_mnist()
     dev_params = precompute_device_params()
 
@@ -790,7 +1196,7 @@ def main(argv=None):
 
     ``--quick`` runs a tiny in-kernel-safe version; ``--full`` runs the published
     scale (spawn Pool / multi-seed for --gate). Results are written under
-    ``paths.results_dir()`` regardless of CWD.
+    ``paths.results_dir()`` regardless of cwd.
     """
     import argparse
 
@@ -811,7 +1217,7 @@ def main(argv=None):
                     help="parallel worker processes (gate; 1 = serial/in-kernel)")
     ap.add_argument("--device", default="auto", help="auto|cpu|mps|cuda")
 
-    # gate (full) grid knobs -- mirror entry_gate_sweep defaults.
+    # Gate (full) grid knobs -- mirror entry_gate_sweep defaults.
     ap.add_argument("--seeds", type=int, default=24)
     ap.add_argument("--probs", type=float, nargs="+",
                     default=[0.0, 0.05, 0.1, 0.15, 0.2, 0.3])
@@ -828,7 +1234,7 @@ def main(argv=None):
     ap.add_argument("--threads", type=int, default=2,
                     help="torch threads per worker (gate CPU pool path)")
 
-    # dose / isolate knobs.
+    # Dose / isolate knobs.
     ap.add_argument("--rate", type=float, default=0.5,
                     help="device-failure probability (dose: required; isolate: fixed)")
     ap.add_argument("--seed", type=int, default=0)
@@ -844,7 +1250,7 @@ def main(argv=None):
         return _dose_main(args)
     if args.isolate:
         return _isolate_main(args)
-    # default -> gate
+    # Default -> gate
     return _gate_main(args)
 
 

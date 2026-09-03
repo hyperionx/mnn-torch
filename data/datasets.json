@@ -1,0 +1,119 @@
+{
+ "about": "The public event datasets the temporal protocols train on: how each frame cache is binned, what it contains, and the checksum a rebuild must match. The caches are not shipped.",
+ "datasets": {
+  "dvsgesture": {
+   "binning": {
+    "C": 2,
+    "H": 32,
+    "W": 32,
+    "t_bins": 12
+   },
+   "cache_bytes": 3726235,
+   "cache_file": "dvsgesture_frames.npz",
+   "encode_at_load": "10*log1p(x)/log(256), applied by the loader and not stored",
+   "frame_shape": [
+    12,
+    2,
+    32,
+    32
+   ],
+   "frame_values": [
+    0,
+    1
+   ],
+   "model_kind": "conv",
+   "n_classes": 11,
+   "num_outputs": 11,
+   "representation": "one binary presence value per bin per channel",
+   "shipped": false,
+   "split": {
+    "source": "the dataset's own official train and test splits",
+    "test": 288,
+    "train": 1176
+   },
+   "stored_as": "bit-packed",
+   "why_not_shipped": "a binned derivative of a public dataset: reconstructible from it, larger than the rest of the archive together, and carrying upstream terms this archive does not restate"
+  },
+  "nmnist": {
+   "binning": {
+    "C": 2,
+    "H": 17,
+    "W": 17,
+    "spatial_factor": 0.5,
+    "t_bins": 8
+   },
+   "cache_bytes": 4638571,
+   "cache_file": "nmnist_frames.npz",
+   "encode_at_load": "10*log1p(x)/log(256), applied by the loader and not stored",
+   "frame_shape": [
+    8,
+    2,
+    17,
+    17
+   ],
+   "frame_values": [
+    0,
+    1
+   ],
+   "model_kind": "conv",
+   "n_classes": 10,
+   "num_outputs": 10,
+   "representation": "one binary presence value per bin per channel",
+   "shipped": false,
+   "split": {
+    "source": "the dataset's own official train and test splits",
+    "test": 5000,
+    "train": 10000
+   },
+   "stored_as": "bit-packed",
+   "why_not_shipped": "a binned derivative of a public dataset: reconstructible from it, larger than the rest of the archive together, and carrying upstream terms this archive does not restate"
+  },
+  "shd": {
+   "binning": {
+    "n_chan": 700,
+    "t_bins": 50
+   },
+   "cache_bytes": 12404730,
+   "cache_file": "shd_frames.npz",
+   "encode_at_load": "10*log1p(x)/log(256), applied by the loader and not stored",
+   "frame_shape": [
+    50,
+    700
+   ],
+   "frame_values": [
+    0,
+    1
+   ],
+   "model_kind": "dense",
+   "n_classes": 20,
+   "num_outputs": 20,
+   "representation": "one binary presence value per bin per channel",
+   "shipped": false,
+   "split": {
+    "source": "the dataset's own official train and test splits",
+    "test": 2000,
+    "train": 6000
+   },
+   "stored_as": "bit-packed",
+   "why_not_shipped": "a binned derivative of a public dataset: reconstructible from it, larger than the rest of the archive together, and carrying upstream terms this archive does not restate"
+  }
+ },
+ "how_to_check_a_rebuild": "Compatibility is structural, not by file identity: a cache is accepted if its arrays, shapes, dtypes, split sizes, class range and binary frame values match this description. mnn_torch.datasets.validate_cache performs exactly that check and reports every problem it finds.",
+ "how_to_supply": "Not shipped. Put the three files below in one directory and point MNN_DATA_CACHE at it, or place them under data/caches/, which the loader also checks. README.md states what each must contain.",
+ "inherited_provenance": {
+  "binned_with": "1.6.0",
+  "note": "these describe the frame caches the fixtures are drawn from, not this selection, which is deterministic and needs no seed",
+  "raw_archives": [
+   "dvs_gesture_test_tar",
+   "nmnist_test_zip",
+   "shd_test_zip"
+  ]
+ },
+ "schema": "datasets/1",
+ "upstream": {
+  "dvsgesture": "DVS128 Gesture",
+  "nmnist": "N-MNIST",
+  "note": "the three public event datasets these caches are binned from. Their own licences and citations apply to whatever a reader downloads; this archive redistributes none of it.",
+  "shd": "Spiking Heidelberg Digits"
+ }
+}

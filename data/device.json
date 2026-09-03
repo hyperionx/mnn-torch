@@ -1,0 +1,412 @@
+{
+ "about": "The measured device evidence: the SiO_x multistate sweeps and the Poole-Frenkel conduction model fitted over the screened states, and the ITO relaxation records the volatile kernel is derived from.",
+ "arrays": {
+  "conductance_off": {
+   "dtype": "float64",
+   "shape": []
+  },
+  "conductance_on": {
+   "dtype": "float64",
+   "shape": []
+  },
+  "ito_all_fits_V": {
+   "dtype": "float64",
+   "shape": [
+    124
+   ]
+  },
+  "ito_all_fits_amp": {
+   "dtype": "float64",
+   "shape": [
+    124
+   ]
+  },
+  "ito_all_fits_beta": {
+   "dtype": "float64",
+   "shape": [
+    124
+   ]
+  },
+  "ito_all_fits_floor": {
+   "dtype": "float64",
+   "shape": [
+    124
+   ]
+  },
+  "ito_all_fits_n": {
+   "dtype": "int64",
+   "shape": [
+    124
+   ]
+  },
+  "ito_all_fits_pol": {
+   "dtype": "<U5",
+   "shape": [
+    124
+   ]
+  },
+  "ito_all_fits_proto": {
+   "dtype": "<U14",
+   "shape": [
+    124
+   ]
+  },
+  "ito_all_fits_qc": {
+   "dtype": "bool",
+   "shape": [
+    124
+   ]
+  },
+  "ito_all_fits_r2": {
+   "dtype": "float64",
+   "shape": [
+    124
+   ]
+  },
+  "ito_all_fits_r2o_fix": {
+   "dtype": "float64",
+   "shape": [
+    124
+   ]
+  },
+  "ito_all_fits_r2o_free": {
+   "dtype": "float64",
+   "shape": [
+    124
+   ]
+  },
+  "ito_all_fits_regime": {
+   "dtype": "<U9",
+   "shape": [
+    124
+   ]
+  },
+  "ito_all_fits_run": {
+   "dtype": "int64",
+   "shape": [
+    124
+   ]
+  },
+  "ito_all_fits_span": {
+   "dtype": "float64",
+   "shape": [
+    124
+   ]
+  },
+  "ito_all_fits_tau": {
+   "dtype": "float64",
+   "shape": [
+    124
+   ]
+  },
+  "ito_all_fits_why": {
+   "dtype": "<U34",
+   "shape": [
+    124
+   ]
+  },
+  "ito_cross_A": {
+   "dtype": "float64",
+   "shape": [
+    122
+   ]
+  },
+  "ito_cross_V": {
+   "dtype": "float64",
+   "shape": [
+    122
+   ]
+  },
+  "ito_cross_beta": {
+   "dtype": "float64",
+   "shape": [
+    122
+   ]
+  },
+  "ito_cross_date": {
+   "dtype": "<U10",
+   "shape": [
+    122
+   ]
+  },
+  "ito_cross_floor": {
+   "dtype": "float64",
+   "shape": [
+    122
+   ]
+  },
+  "ito_cross_qc": {
+   "dtype": "bool",
+   "shape": [
+    122
+   ]
+  },
+  "ito_cross_r2": {
+   "dtype": "float64",
+   "shape": [
+    122
+   ]
+  },
+  "ito_cross_rho": {
+   "dtype": "float64",
+   "shape": [
+    122
+   ]
+  },
+  "ito_cross_run": {
+   "dtype": "int64",
+   "shape": [
+    122
+   ]
+  },
+  "ito_cross_span": {
+   "dtype": "float64",
+   "shape": [
+    122
+   ]
+  },
+  "ito_cross_tau": {
+   "dtype": "float64",
+   "shape": [
+    122
+   ]
+  },
+  "ito_registered_fit_A": {
+   "dtype": "float64",
+   "shape": [
+    9
+   ]
+  },
+  "ito_registered_fit_beta": {
+   "dtype": "float64",
+   "shape": [
+    9
+   ]
+  },
+  "ito_registered_fit_floor": {
+   "dtype": "float64",
+   "shape": [
+    9
+   ]
+  },
+  "ito_registered_fit_n": {
+   "dtype": "int64",
+   "shape": [
+    9
+   ]
+  },
+  "ito_registered_fit_run": {
+   "dtype": "int64",
+   "shape": [
+    9
+   ]
+  },
+  "ito_registered_fit_tau": {
+   "dtype": "float64",
+   "shape": [
+    9
+   ]
+  },
+  "ito_registered_fit_window": {
+   "dtype": "float64",
+   "shape": [
+    9
+   ]
+  },
+  "ito_registered_summary_beta": {
+   "dtype": "float64",
+   "shape": [
+    1
+   ]
+  },
+  "ito_registered_summary_meanlife": {
+   "dtype": "float64",
+   "shape": [
+    1
+   ]
+  },
+  "ito_registered_summary_n": {
+   "dtype": "int64",
+   "shape": [
+    1
+   ]
+  },
+  "ito_registered_summary_tau": {
+   "dtype": "float64",
+   "shape": [
+    1
+   ]
+  },
+  "ito_trace_i_flat": {
+   "dtype": "float64",
+   "shape": [
+    4500
+   ]
+  },
+  "ito_trace_n": {
+   "dtype": "int64",
+   "shape": [
+    9
+   ]
+  },
+  "ito_trace_n_raw": {
+   "dtype": "int64",
+   "shape": [
+    9
+   ]
+  },
+  "ito_trace_offsets": {
+   "dtype": "int64",
+   "shape": [
+    10
+   ]
+  },
+  "ito_trace_run": {
+   "dtype": "int64",
+   "shape": [
+    9
+   ]
+  },
+  "ito_trace_span_s": {
+   "dtype": "float64",
+   "shape": [
+    9
+   ]
+  },
+  "ito_trace_t_flat": {
+   "dtype": "float64",
+   "shape": [
+    4500
+   ]
+  },
+  "pf_covariance": {
+   "dtype": "float64",
+   "shape": [
+    2,
+    2
+   ]
+  },
+  "pf_intercepts": {
+   "dtype": "float32",
+   "shape": [
+    2
+   ]
+  },
+  "pf_slopes": {
+   "dtype": "float32",
+   "shape": [
+    2
+   ]
+  },
+  "siox_screened_R": {
+   "dtype": "float32",
+   "shape": [
+    49
+   ]
+  },
+  "siox_screened_c": {
+   "dtype": "float32",
+   "shape": [
+    49
+   ]
+  },
+  "siox_screened_d_epsilon": {
+   "dtype": "float32",
+   "shape": [
+    49
+   ]
+  },
+  "siox_sweeps": {
+   "dtype": "float64",
+   "shape": [
+    799,
+    3,
+    53
+   ]
+  }
+ },
+ "axes": {
+  "siox_sweeps": [
+   "sample",
+   "column",
+   "state"
+  ]
+ },
+ "census_tables": {
+  "ito_all_fits": "carried",
+  "ito_cross": "carried"
+ },
+ "excluded_from_this_archive": {
+  "retention.json:headline": "effective-lifetime interpolation",
+  "retention.json:tables:s1_*": "observation-window truncation ladder"
+ },
+ "ito": {
+  "accepted_note": "Raw traces are deposited for the accepted records only. Every record's fitted parameters and its accept/reject flag and reason are in the census arrays, so an excluded record is auditable through its fit even where its trace is not stored.",
+  "census_note": "125 files collapse to 124 distinct records because one run identifier recurs across two protocols; the retained record is the one selected by sorted filename order. ito_cross carries 122 rows because two fits return no usable parameters (one solver failure, one degenerate trace). ito_cross is a second fitting convention, NOT a quality filter on ito_all_fits.",
+  "excluded_windows": [
+   20.0,
+   30.0,
+   60.0,
+   120.0,
+   160.0
+  ],
+  "n_accepted_traces": 9,
+  "n_cross_validated_fits": 122,
+  "n_records_in_census": 124,
+  "registered_fit_note": "ito_registered_fit_* are the fits the reported kernel was built from, taken at the reference window. They differ from the census fits of the same records because four records run slightly past that window, so the census fitted more samples; the difference is in the fourth decimal of tau.",
+  "registered_window_s": 226.0,
+  "trace_layout": "ito_trace_t_flat and ito_trace_i_flat are concatenated; ito_trace_offsets gives each run's [start, stop) bounds."
+ },
+ "kernel": {
+  "beta": 0.6225,
+  "beta_sd": 0.0148,
+  "mean_lifetime": 23.031,
+  "mean_lifetime_sd": 0.842,
+  "n_runs": 9,
+  "r2_range": [
+   0.9869,
+   0.9966
+  ],
+  "rho": 0.0531,
+  "rho_sd": 0.0032,
+  "runs": [
+   545,
+   546,
+   547,
+   548,
+   549,
+   550,
+   551,
+   553,
+   555
+  ],
+  "session": "06-30-2026",
+  "tau_kww": 16.033,
+  "tau_sd": 0.938,
+  "v_read": 0.001,
+  "window_over_tau": 14.1,
+  "window_s": 226.0
+ },
+ "kernel_construction": {
+  "dt_stim_s": 0.4525,
+  "k_modes": 12,
+  "note": "The grid end is the unrounded 1.5*window/tau. The library default is rounded and shifts the implemented mean by +0.003 s.",
+  "reference_window_s": 226.0,
+  "span_decades": [
+   -1.5,
+   1.15
+  ],
+  "tmax_tau": 21.143890725378906
+ },
+ "reconciliation": {
+  "checked": "sample count and window edge after truncation",
+  "n_matching": 9,
+  "n_total": 9,
+  "window_req_s": 226.0
+ },
+ "siox": {
+  "n_states_measured": 53,
+  "n_states_screened": 49,
+  "screen": "states retained for the Poole-Frenkel regression"
+ }
+}

@@ -1,0 +1,885 @@
+{
+ "about": "Frozen networks replayed under different relaxation kernels. Nothing is retrained between kernels: the weights, the device realisation, the shared scale and the reader are fixed before the first replay, so the conditions differ in the decay alone.",
+ "arms": {
+  "axes": [
+   "architecture",
+   "tie_rule",
+   "kernel",
+   "delay",
+   "seed"
+  ],
+  "cells": [
+   1170,
+   1170
+  ],
+  "primary_tie_rule": "membrane",
+  "why": "The transient arms at every delay under every tie rule. This is the reading the results are quoted from; the long-form `acc_legacy_rule` array carries the class-share rule alone."
+ },
+ "arrays": {
+  "acc_legacy_rule": {
+   "dtype": "float64",
+   "shape": [
+    2,
+    3,
+    4,
+    13,
+    5
+   ]
+  },
+  "architectures": {
+   "dtype": "<U5",
+   "shape": [
+    2
+   ]
+  },
+  "arm_acc": {
+   "dtype": "float64",
+   "shape": [
+    2,
+    3,
+    3,
+    13,
+    5
+   ]
+  },
+  "arm_architectures": {
+   "dtype": "<U5",
+   "shape": [
+    2
+   ]
+  },
+  "arm_delays_s": {
+   "dtype": "float64",
+   "shape": [
+    13
+   ]
+  },
+  "arm_kernels": {
+   "dtype": "<U12",
+   "shape": [
+    3
+   ]
+  },
+  "arm_rules": {
+   "dtype": "<U15",
+   "shape": [
+    3
+   ]
+  },
+  "arm_seeds": {
+   "dtype": "int64",
+   "shape": [
+    2,
+    5
+   ]
+  },
+  "available": {
+   "dtype": "bool",
+   "shape": [
+    2,
+    3,
+    4,
+    13,
+    5
+   ]
+  },
+  "conditions": {
+   "dtype": "<U13",
+   "shape": [
+    4
+   ]
+  },
+  "control_acc": {
+   "dtype": "float64",
+   "shape": [
+    2,
+    3,
+    3,
+    5
+   ]
+  },
+  "control_architectures": {
+   "dtype": "<U5",
+   "shape": [
+    2
+   ]
+  },
+  "control_conditions": {
+   "dtype": "<U13",
+   "shape": [
+    3
+   ]
+  },
+  "control_rules": {
+   "dtype": "<U15",
+   "shape": [
+    3
+   ]
+  },
+  "control_seeds": {
+   "dtype": "int64",
+   "shape": [
+    2,
+    5
+   ]
+  },
+  "delays_s": {
+   "dtype": "float64",
+   "shape": [
+    13
+   ]
+  },
+  "dense_acc": {
+   "dtype": "float64",
+   "shape": [
+    2,
+    2,
+    22,
+    5
+   ]
+  },
+  "dense_added_delays_s": {
+   "dtype": "float64",
+   "shape": [
+    22
+   ]
+  },
+  "dense_architectures": {
+   "dtype": "<U5",
+   "shape": [
+    2
+   ]
+  },
+  "dense_endpoint|mcsnn": {
+   "dtype": "float64",
+   "shape": [
+    5
+   ]
+  },
+  "dense_endpoint|msnn": {
+   "dtype": "float64",
+   "shape": [
+    5
+   ]
+  },
+  "dense_kernels": {
+   "dtype": "<U11",
+   "shape": [
+    2
+   ]
+  },
+  "dense_seeds": {
+   "dtype": "int64",
+   "shape": [
+    2,
+    5
+   ]
+  },
+  "dmax|mcsnn|legacy_1_over_n|exp:23.4285": {
+   "dtype": "float64",
+   "shape": [
+    5
+   ]
+  },
+  "dmax|mcsnn|legacy_1_over_n|exp_meanlife": {
+   "dtype": "float64",
+   "shape": [
+    5
+   ]
+  },
+  "dmax|mcsnn|legacy_1_over_n|kww": {
+   "dtype": "float64",
+   "shape": [
+    5
+   ]
+  },
+  "dmax|mcsnn|membrane|exp:23.4285": {
+   "dtype": "float64",
+   "shape": [
+    5
+   ]
+  },
+  "dmax|mcsnn|membrane|exp_meanlife": {
+   "dtype": "float64",
+   "shape": [
+    5
+   ]
+  },
+  "dmax|mcsnn|membrane|kww": {
+   "dtype": "float64",
+   "shape": [
+    5
+   ]
+  },
+  "dmax|mcsnn|uniform|exp:23.4285": {
+   "dtype": "float64",
+   "shape": [
+    5
+   ]
+  },
+  "dmax|mcsnn|uniform|exp_meanlife": {
+   "dtype": "float64",
+   "shape": [
+    5
+   ]
+  },
+  "dmax|mcsnn|uniform|kww": {
+   "dtype": "float64",
+   "shape": [
+    5
+   ]
+  },
+  "dmax|msnn|legacy_1_over_n|exp:23.4285": {
+   "dtype": "float64",
+   "shape": [
+    5
+   ]
+  },
+  "dmax|msnn|legacy_1_over_n|exp_meanlife": {
+   "dtype": "float64",
+   "shape": [
+    5
+   ]
+  },
+  "dmax|msnn|legacy_1_over_n|kww": {
+   "dtype": "float64",
+   "shape": [
+    5
+   ]
+  },
+  "dmax|msnn|membrane|exp:23.4285": {
+   "dtype": "float64",
+   "shape": [
+    5
+   ]
+  },
+  "dmax|msnn|membrane|exp_meanlife": {
+   "dtype": "float64",
+   "shape": [
+    5
+   ]
+  },
+  "dmax|msnn|membrane|kww": {
+   "dtype": "float64",
+   "shape": [
+    5
+   ]
+  },
+  "dmax|msnn|uniform|exp:23.4285": {
+   "dtype": "float64",
+   "shape": [
+    5
+   ]
+  },
+  "dmax|msnn|uniform|exp_meanlife": {
+   "dtype": "float64",
+   "shape": [
+    5
+   ]
+  },
+  "dmax|msnn|uniform|kww": {
+   "dtype": "float64",
+   "shape": [
+    5
+   ]
+  },
+  "evaluation_kernels": {
+   "dtype": "<U12",
+   "shape": [
+    3
+   ]
+  },
+  "reps": {
+   "dtype": "float64",
+   "shape": [
+    2,
+    3,
+    4,
+    13,
+    5,
+    3
+   ]
+  },
+  "seed_index": {
+   "dtype": "int64",
+   "shape": [
+    5
+   ]
+  },
+  "seeds_by_architecture": {
+   "dtype": "int64",
+   "shape": [
+    2,
+    5
+   ]
+  },
+  "ties": {
+   "dtype": "float64",
+   "shape": [
+    2,
+    3,
+    4,
+    13,
+    5
+   ]
+  }
+ },
+ "axes": {
+  "acc_legacy_rule": [
+   "architecture",
+   "evaluation_kernel",
+   "condition",
+   "delay",
+   "seed_index"
+  ],
+  "arm_acc": [
+   "architecture",
+   "tie_rule",
+   "kernel",
+   "delay",
+   "seed"
+  ],
+  "available": [
+   "architecture",
+   "evaluation_kernel",
+   "condition",
+   "delay",
+   "seed_index"
+  ],
+  "control_acc": [
+   "architecture",
+   "condition",
+   "tie_rule",
+   "seed"
+  ],
+  "dense_acc": [
+   "architecture",
+   "kernel",
+   "added_delay",
+   "seed"
+  ],
+  "reps": [
+   "architecture",
+   "evaluation_kernel",
+   "condition",
+   "delay",
+   "seed_index",
+   "noise_rep"
+  ],
+  "ties": [
+   "architecture",
+   "evaluation_kernel",
+   "condition",
+   "delay",
+   "seed_index"
+  ]
+ },
+ "controls": {
+  "at_delay_s": 4.0725,
+  "axes": [
+   "architecture",
+   "condition",
+   "tie_rule",
+   "seed"
+  ],
+  "chance_bound": 0.12531762480302394,
+  "floor": 0.113,
+  "primary_tie_rule": "membrane",
+  "why": "Scored under every tie rule at the reported delay, so a control clearing the chance bound under one rule and not another would be visible."
+ },
+ "dense_refinement": {
+  "axes": [
+   "architecture",
+   "kernel",
+   "added_delay",
+   "seed"
+  ],
+  "comparator": "exp:23.4285",
+  "criterion_fraction": 0.75,
+  "declared_grid_s": [
+   0.0,
+   1.81,
+   4.0725,
+   8.145,
+   15.8375,
+   23.0775,
+   32.1275,
+   44.7975,
+   63.8025,
+   90.0475,
+   128.0575,
+   180.095,
+   225.7975
+  ],
+  "endpoint_shift_s": {
+   "mcsnn": -0.008640589719424163,
+   "msnn": -0.16370695803252122
+  },
+  "n_added_delays": 22,
+  "reproduced_by": "the published profile replays the frozen systems at these delays; no other profile does, because it requires the checkpoints rather than the archived curves",
+  "role": "resolution refinement on the same frozen systems; the declared grid remains the registered analysis",
+  "tie_rule": "membrane"
+ },
+ "gates": [
+  {
+   "architecture": "mcsnn",
+   "checks": {
+    "both_kernels_functional": true,
+    "chance_controls_fail_gate": true,
+    "ideal_baseline_ok": true,
+    "no_cap_truncation": true,
+    "resolved_accuracy_ok": true
+   },
+   "cohort": "F",
+   "ideal_val_acc": 0.8889500007629395,
+   "passed": true,
+   "resolved_val_acc": 0.8145,
+   "seed": 30,
+   "threshold": 0.7311600006103517,
+   "tie_frac": 0.1025
+  },
+  {
+   "architecture": "mcsnn",
+   "checks": {
+    "both_kernels_functional": true,
+    "chance_controls_fail_gate": true,
+    "ideal_baseline_ok": true,
+    "no_cap_truncation": true,
+    "resolved_accuracy_ok": true
+   },
+   "cohort": "F",
+   "ideal_val_acc": 0.8935500049591064,
+   "passed": true,
+   "resolved_val_acc": 0.797,
+   "seed": 31,
+   "threshold": 0.7348400039672852,
+   "tie_frac": 0.143
+  },
+  {
+   "architecture": "mcsnn",
+   "checks": {
+    "both_kernels_functional": true,
+    "chance_controls_fail_gate": true,
+    "ideal_baseline_ok": true,
+    "no_cap_truncation": true,
+    "resolved_accuracy_ok": true
+   },
+   "cohort": "F",
+   "ideal_val_acc": 0.8799000091552734,
+   "passed": true,
+   "resolved_val_acc": 0.7785,
+   "seed": 32,
+   "threshold": 0.7239200073242188,
+   "tie_frac": 0.1685
+  },
+  {
+   "architecture": "mcsnn",
+   "checks": {
+    "both_kernels_functional": true,
+    "chance_controls_fail_gate": true,
+    "ideal_baseline_ok": true,
+    "no_cap_truncation": true,
+    "resolved_accuracy_ok": true
+   },
+   "cohort": "F",
+   "ideal_val_acc": 0.8926999931335449,
+   "passed": true,
+   "resolved_val_acc": 0.788,
+   "seed": 33,
+   "threshold": 0.7341599945068359,
+   "tie_frac": 0.1415
+  },
+  {
+   "architecture": "mcsnn",
+   "checks": {
+    "both_kernels_functional": true,
+    "chance_controls_fail_gate": true,
+    "ideal_baseline_ok": true,
+    "no_cap_truncation": true,
+    "resolved_accuracy_ok": true
+   },
+   "cohort": "F",
+   "ideal_val_acc": 0.874700005531311,
+   "passed": true,
+   "resolved_val_acc": 0.7955,
+   "seed": 34,
+   "threshold": 0.7197600044250488,
+   "tie_frac": 0.128
+  },
+  {
+   "architecture": "msnn",
+   "checks": {
+    "both_kernels_functional": true,
+    "chance_controls_fail_gate": true,
+    "ideal_baseline_ok": true,
+    "no_cap_truncation": true,
+    "resolved_accuracy_ok": true
+   },
+   "cohort": "F",
+   "ideal_val_acc": 0.9134499912261963,
+   "passed": true,
+   "resolved_val_acc": 0.8525,
+   "seed": 40,
+   "threshold": 0.7507599929809571,
+   "tie_frac": 0.0925
+  },
+  {
+   "architecture": "msnn",
+   "checks": {
+    "both_kernels_functional": true,
+    "chance_controls_fail_gate": true,
+    "ideal_baseline_ok": true,
+    "no_cap_truncation": true,
+    "resolved_accuracy_ok": true
+   },
+   "cohort": "F",
+   "ideal_val_acc": 0.9139499912261962,
+   "passed": true,
+   "resolved_val_acc": 0.8865,
+   "seed": 41,
+   "threshold": 0.751159992980957,
+   "tie_frac": 0.077
+  },
+  {
+   "architecture": "msnn",
+   "checks": {
+    "both_kernels_functional": true,
+    "chance_controls_fail_gate": true,
+    "ideal_baseline_ok": true,
+    "no_cap_truncation": true,
+    "resolved_accuracy_ok": true
+   },
+   "cohort": "F",
+   "ideal_val_acc": 0.9175499973297119,
+   "passed": true,
+   "resolved_val_acc": 0.861,
+   "seed": 42,
+   "threshold": 0.7540399978637695,
+   "tie_frac": 0.0835
+  },
+  {
+   "architecture": "msnn",
+   "checks": {
+    "both_kernels_functional": true,
+    "chance_controls_fail_gate": true,
+    "ideal_baseline_ok": true,
+    "no_cap_truncation": true,
+    "resolved_accuracy_ok": true
+   },
+   "cohort": "F",
+   "ideal_val_acc": 0.9110500020980835,
+   "passed": true,
+   "resolved_val_acc": 0.8905,
+   "seed": 43,
+   "threshold": 0.7488400016784669,
+   "tie_frac": 0.073
+  },
+  {
+   "architecture": "msnn",
+   "checks": {
+    "both_kernels_functional": true,
+    "chance_controls_fail_gate": true,
+    "ideal_baseline_ok": true,
+    "no_cap_truncation": true,
+    "resolved_accuracy_ok": true
+   },
+   "cohort": "F",
+   "ideal_val_acc": 0.9096499919891358,
+   "passed": true,
+   "resolved_val_acc": 0.8725,
+   "seed": 44,
+   "threshold": 0.7477199935913087,
+   "tie_frac": 0.078
+  },
+  {
+   "architecture": "mcsnn",
+   "checks": {
+    "all_kernels_off_rail": false,
+    "ideal_baseline_ok": true,
+    "ito_accuracy_ok": true,
+    "ito_tie_ok": false,
+    "no_cap_truncation": true
+   },
+   "cohort": "C",
+   "ideal_val_acc": 0.8764000120162964,
+   "passed": false,
+   "resolved_val_acc": 0.7494999957084656,
+   "seed": 10,
+   "threshold": 0.7211200096130371,
+   "tie_frac": 0.15
+  },
+  {
+   "architecture": "mcsnn",
+   "checks": {
+    "all_kernels_off_rail": false,
+    "ideal_baseline_ok": true,
+    "ito_accuracy_ok": true,
+    "ito_tie_ok": false,
+    "no_cap_truncation": true
+   },
+   "cohort": "C",
+   "ideal_val_acc": 0.8700000104904175,
+   "passed": false,
+   "resolved_val_acc": 0.7966000051498413,
+   "seed": 11,
+   "threshold": 0.716000008392334,
+   "tie_frac": 0.106
+  },
+  {
+   "architecture": "mcsnn",
+   "checks": {
+    "all_kernels_off_rail": false,
+    "ideal_baseline_ok": true,
+    "ito_accuracy_ok": false,
+    "ito_tie_ok": false,
+    "no_cap_truncation": true
+   },
+   "cohort": "C",
+   "ideal_val_acc": 0.9033000020980835,
+   "passed": false,
+   "resolved_val_acc": 0.34849999904632567,
+   "seed": 12,
+   "threshold": 0.7426400016784668,
+   "tie_frac": 0.325
+  },
+  {
+   "architecture": "mcsnn",
+   "checks": {
+    "all_kernels_off_rail": false,
+    "ideal_baseline_ok": true,
+    "ito_accuracy_ok": true,
+    "ito_tie_ok": true,
+    "no_cap_truncation": true
+   },
+   "cohort": "C",
+   "ideal_val_acc": 0.8762000074386597,
+   "passed": false,
+   "resolved_val_acc": 0.8286000146865845,
+   "seed": 13,
+   "threshold": 0.7209600059509278,
+   "tie_frac": 0.091
+  },
+  {
+   "architecture": "mcsnn",
+   "checks": {
+    "all_kernels_off_rail": false,
+    "ideal_baseline_ok": true,
+    "ito_accuracy_ok": true,
+    "ito_tie_ok": false,
+    "no_cap_truncation": true
+   },
+   "cohort": "C",
+   "ideal_val_acc": 0.8965999965667725,
+   "passed": false,
+   "resolved_val_acc": 0.7625000057220459,
+   "seed": 14,
+   "threshold": 0.737279997253418,
+   "tie_frac": 0.145
+  },
+  {
+   "architecture": "mcsnn",
+   "checks": {
+    "ideal_baseline_ok": true,
+    "ito_accuracy_ok": true,
+    "ito_tie_ok": true,
+    "no_cap_truncation": true
+   },
+   "cohort": "D",
+   "ideal_val_acc": 0.8667500109672547,
+   "passed": true,
+   "resolved_val_acc": 0.8427500014305115,
+   "seed": 20,
+   "threshold": 0.7134000087738038,
+   "tie_frac": 0.0775
+  },
+  {
+   "architecture": "mcsnn",
+   "checks": {
+    "ideal_baseline_ok": true,
+    "ito_accuracy_ok": false,
+    "ito_tie_ok": false,
+    "no_cap_truncation": true
+   },
+   "cohort": "D",
+   "ideal_val_acc": 0.8833500013351441,
+   "passed": false,
+   "resolved_val_acc": 0.6261000003814697,
+   "seed": 21,
+   "threshold": 0.7266800010681153,
+   "tie_frac": 0.216
+  },
+  {
+   "architecture": "mcsnn",
+   "checks": {
+    "ideal_baseline_ok": true,
+    "ito_accuracy_ok": false,
+    "ito_tie_ok": false,
+    "no_cap_truncation": true
+   },
+   "cohort": "D",
+   "ideal_val_acc": 0.8965999984741211,
+   "passed": false,
+   "resolved_val_acc": 0.41134999752044676,
+   "seed": 22,
+   "threshold": 0.737279998779297,
+   "tie_frac": 0.2885
+  },
+  {
+   "architecture": "mcsnn",
+   "checks": {
+    "ideal_baseline_ok": true,
+    "ito_accuracy_ok": false,
+    "ito_tie_ok": false,
+    "no_cap_truncation": true
+   },
+   "cohort": "D",
+   "ideal_val_acc": 0.8681000099182129,
+   "passed": false,
+   "resolved_val_acc": 0.6488499975204468,
+   "seed": 23,
+   "threshold": 0.7144800079345703,
+   "tie_frac": 0.2235
+  },
+  {
+   "architecture": "mcsnn",
+   "checks": {
+    "ideal_baseline_ok": true,
+    "ito_accuracy_ok": false,
+    "ito_tie_ok": false,
+    "no_cap_truncation": true
+   },
+   "cohort": "D",
+   "ideal_val_acc": 0.8726500043869019,
+   "passed": false,
+   "resolved_val_acc": 0.6784499859809876,
+   "seed": 24,
+   "threshold": 0.7181200035095215,
+   "tie_frac": 0.1745
+  },
+  {
+   "architecture": "mcsnn",
+   "checks": {
+    "ideal_baseline_ok": true,
+    "ito_accuracy_ok": true,
+    "ito_tie_ok": false,
+    "no_cap_truncation": true
+   },
+   "cohort": "E",
+   "ideal_val_acc": 0.8889500007629395,
+   "passed": false,
+   "resolved_val_acc": 0.7852500133514404,
+   "seed": 30,
+   "threshold": 0.7311600006103517,
+   "tie_frac": 0.1025
+  },
+  {
+   "architecture": "mcsnn",
+   "checks": {
+    "ideal_baseline_ok": true,
+    "ito_accuracy_ok": true,
+    "ito_tie_ok": false,
+    "no_cap_truncation": true
+   },
+   "cohort": "E",
+   "ideal_val_acc": 0.8935500049591064,
+   "passed": false,
+   "resolved_val_acc": 0.7378000001907349,
+   "seed": 31,
+   "threshold": 0.7348400039672852,
+   "tie_frac": 0.143
+  },
+  {
+   "architecture": "mcsnn",
+   "checks": {
+    "ideal_baseline_ok": true,
+    "ito_accuracy_ok": false,
+    "ito_tie_ok": false,
+    "no_cap_truncation": true
+   },
+   "cohort": "E",
+   "ideal_val_acc": 0.8799000091552734,
+   "passed": false,
+   "resolved_val_acc": 0.7198499927520752,
+   "seed": 32,
+   "threshold": 0.7239200073242188,
+   "tie_frac": 0.1685
+  },
+  {
+   "architecture": "mcsnn",
+   "checks": {
+    "ideal_baseline_ok": true,
+    "ito_accuracy_ok": true,
+    "ito_tie_ok": false,
+    "no_cap_truncation": true
+   },
+   "cohort": "E",
+   "ideal_val_acc": 0.8926999931335449,
+   "passed": false,
+   "resolved_val_acc": 0.7381499962806701,
+   "seed": 33,
+   "threshold": 0.7341599945068359,
+   "tie_frac": 0.1415
+  },
+  {
+   "architecture": "mcsnn",
+   "checks": {
+    "ideal_baseline_ok": true,
+    "ito_accuracy_ok": true,
+    "ito_tie_ok": false,
+    "no_cap_truncation": true
+   },
+   "cohort": "E",
+   "ideal_val_acc": 0.874700005531311,
+   "passed": false,
+   "resolved_val_acc": 0.7557999954223633,
+   "seed": 34,
+   "threshold": 0.7197600044250488,
+   "tie_frac": 0.128
+  }
+ ],
+ "primary_comparator": {
+  "mcsnn": "exp:23.4285",
+  "msnn": "exp:23.4285"
+ },
+ "reportable_cohorts": [
+  "mcsnn|F",
+  "msnn|F"
+ ],
+ "sparsity": {
+  "cells_available": 580,
+  "cells_in_grid": 1560,
+  "gain_zero_measured_only_under": "kww",
+  "seeds_nested_in_architecture": {
+   "mcsnn": [
+    30,
+    31,
+    32,
+    33,
+    34
+   ],
+   "msnn": [
+    40,
+    41,
+    42,
+    43,
+    44
+   ]
+  },
+  "why": "Seeds are nested within architecture, and gain_zero is kernel-independent because it suppresses the trace outright. Absent cells are NaN and flagged in `available`, never zero."
+ },
+ "state_age_span": {
+  "n_records_agreeing": 10,
+  "oldest_s": 8.5975,
+  "why": "Zero imposed delay is zero additional hold, not zero state age.",
+  "youngest_s": 0.4525
+ },
+ "tie_rules": [
+  "legacy_1_over_n",
+  "membrane",
+  "uniform"
+ ],
+ "which_readings_are_curves": {
+  "acc_legacy_rule": "the class-share rule, 1/n_classes on a level finish, for every condition including the controls",
+  "arm_acc": "every tie rule, transient arms only"
+ }
+}

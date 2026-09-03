@@ -1,154 +1,170 @@
 # mnn-torch
 
-`mnn-torch` is a PyTorch reference implementation of device-grounded
-memristive spiking neural networks. It accompanies *Working memory in spiking
-neural networks from memristive device transients* and provides a lightweight,
-auditable route from measured-device records or genuine per-sample experiment archives to the paper's
-figures.
+Simulation code and recorded data for spiking networks whose synapses carry a measured memristive
+device response: a steady-state one, and a volatile one that fades over seconds.
 
-## Installation
+`data/` holds the recorded data: the measured device traces, the training results and the
+delayed-classification results, each with the axes it varies over. The code is the library those
+results came from, the plotting that turns them into figures, and the training pipeline.
 
-Python 3.10 or newer is required. The package and each repository are
-independent; no sibling checkout or shared Conda environment is needed. The
-recommended `uv` setup resolves the official CUDA 13.0 PyTorch wheels on
-Windows/Linux (and the CPU wheel on macOS):
+## Getting started
 
 ```bash
-uv sync --extra repro
-.venv/Scripts/python -c "import torch; print(torch.__version__, torch.cuda.is_available())"  # Windows
+uv sync                                    # library, plotting, training code (PyTorch included)
+uv run python tools/reproduce.py           # the figures and reported summaries, from data/
 ```
 
-The base install contains the model and data interfaces. The `repro` extra adds
-Jupyter and plotting tools, `external` adds N-MNIST/embedding adapters, `test`
-adds the test runner, and `release` adds package-build tools. For example:
+That second command trains nothing and needs no dataset: if it passes, the code and the data agree.
+
+`uv sync` installs no extras, so ask for what you need — or `pip install -e ".[test,notebooks]"`:
+
+| extra | for |
+|---|---|
+| `test` | the unit tests — `uv run pytest -q` |
+| `notebooks` | opening the notebooks — `uv run jupyter lab notebooks/` |
+| `datasets` | downloading the datasets — **both** training profiles need it |
+
+## Three profiles
+
+| profile | inputs | trains | reportable |
+|---|---|---|---|
+| `archived` (default) | `data/` only | no | yes — these are the recorded results |
+| `reduced` | small prepared subsets | yes, in about a minute | no |
+| `published` | the full splits | yes, in hours | yes — as a fresh run of its own |
 
 ```bash
-uv sync --extra repro --extra external --extra test
+uv run python tools/reproduce.py             # archived: no dataset needed
+
+uv sync --extra datasets                     # both training profiles need this
+uv run python tools/prepare_data.py reduced
+uv run python tools/reproduce.py reduced
+
+uv run python tools/prepare_data.py published
+uv run python tools/reproduce.py published geometry   # check the caches
+uv run python tools/reproduce.py published
 ```
 
-For a manual Windows/Linux pip environment, install the CUDA build before this
-project:
+**Both training profiles need `prepare_data.py` first.** The datasets are third-party and none is
+distributed here, so `reproduce.py` never reaches the network: it either finds prepared inputs or
+names the command that builds them.
+
+**`prepare_data.py` builds four of the five datasets automatically. DVS128 Gesture must be fetched
+by hand** — tonic's download URL for it is dead, so the command stops on it and prints the two
+archive names, their checksums and where to put them. See [Datasets](#datasets). The other four
+build first and are kept, so nothing is lost. To run everything that does not depend on it
+meanwhile:
 
 ```bash
-python -m pip install torch==2.12.1 torchvision==0.27.1 --index-url https://download.pytorch.org/whl/cu130
-python -m pip install -e ".[repro]"
+uv run python tools/reproduce.py reduced geometry static homeostasis kernel_fit \
+    substitution_nmnist all_volatile_nmnist all_volatile_shd
 ```
 
-`DEVICE="auto"` then selects CUDA first. An ordinary PyPI Windows Torch wheel
-is CPU-only and will make `auto` fall back to CPU; verify
-`torch.cuda.is_available()` before a reduced/publication run.
+The `geometry` gate checks only the datasets the stages in a given run read, so naming stages this
+way needs no DVS Gesture present.
 
-## Reproducing the figures
+**`reduced` and `published` are the same pipeline** — same stages, same drivers, same output
+schema. The only difference is `SCALE` in `tools/experiments/pipeline.py`: the inputs each stage
+gets, and how many seeds, epochs and delays it runs. Every full-scale setting there is the recorded
+one, from `data/static.json`, the delay instrument's `PROTOCOL`, and `breadth_cohort.SEEDS`.
 
-Start Jupyter in the repository root and run `experiments/REPRODUCE.ipynb`:
+`published` is a fresh run, not a replay: its numbers are its own and will not match the recorded
+ones exactly. Reproducing those is `archived`'s job.
+
+**Only `archived` draws figures**, because the figure code reads the deposited archives. `reduced`
+and `published` write their run outputs under `outputs/<profile>/`; `pipeline.json` summarises the
+complete run. Nothing writes into `data/`.
+
+## The pipeline
+
+Eight stages, run in this order by both `reduced` and `published`:
+
+| stage | driver |
+|---|---|
+| `geometry` | the inputs against the dataset registry |
+| `static` | `training.run_static_classification` — both architectures, ideal and Poole-Frenkel |
+| `homeostasis` | `training.run_dense_homeostasis` — the paired regulariser-off/on benefit |
+| `kernel_fit` | `volatile.fit_kww` — the stretched exponential, refitted to the measured traces |
+| `substitution_nmnist` | `tools/profile_matched.py` — train, freeze, replay under each decay kernel, both architectures |
+| `all_volatile_nmnist`, `all_volatile_shd`, `all_volatile_dvsgesture` | `tools/breadth_cohort.py` — every synaptic layer volatile, cleared layer by layer |
+
+Each experiment runs on the datasets it is deposited on. The substitution archive carries no dataset
+axis and its reportable cohorts are `mcsnn|F` and `msnn|F`, so a default run replays kernels on
+N-MNIST alone; `all_volatile` is deposited on all three, its `matched_v2` cohort being the SHD and
+DVS128 Gesture pair. `substitution_shd` and `substitution_dvsgesture` are registered and run when
+named, and reproduce nothing deposited.
+
+`geometry` is a **gate**: missing or wrongly shaped inputs stop the run there rather than after
+hours of training. Each stage's controls run inside it — `all_volatile` asserts the clearing
+identity per delay, `substitution` the realised 4.0725 s hold. Run a subset by naming it:
+`python tools/reproduce.py reduced static homeostasis`.
+
+## What is in `data/`
+
+| archive | holds |
+|---|---|
+| `device` | the measured multistate sweeps, the conduction model fitted over the screened states, and the ITO relaxation traces the volatile kernel comes from |
+| `static` | training with the measured nonidealities against an ideal control, and the paired firing-rate homeostasis result |
+| `substitution` | networks replayed under different relaxation kernels, with their controls and endpoints |
+| `all_volatile` | networks in which every synaptic layer is volatile, and what clearing state layer by layer costs |
+| `datasets.json` | the public event datasets: how each frame cache is binned and what it holds |
+
+Each `.npz` carries dense arrays; the `.json` beside it names their axes, and marks any sparsity
+with its reason, so a cell that was never measured is never a zero.
+
+There is no stored ledger of results: every number a figure or a notebook sentence quotes is
+computed from these arrays by `tools/quantities.py`, and the unit tests pin several directly.
+
+## Notebooks
+
+Three, one per subject: `01_static`, `02_retention`, `03_spiking`. Each displays every figure it
+owns inline, saves that same object under `figures/`, and follows each measurement figure with a
+sentence computed from the arrays when the cell runs. **They train nothing** — training is
+`tools/reproduce.py reduced` or `published`.
 
 ```bash
-python -m jupyter lab experiments/REPRODUCE.ipynb
+uv sync --extra notebooks && uv run jupyter lab notebooks/
 ```
 
-The topic notebooks form the readable reproduction record:
+## Datasets
 
-- `01_device_and_static.ipynb`: measured device behaviour, static networks,
-  architecture, and reduced MSNN/MCSNN training.
-- `02_homeostasis.ipynb`: live fault diagnostics and homeostatic mechanisms.
-- `03_temporal_memory.ipynb`: temporal architectures plus live reduced
-  retention, store-recall, and four-dataset capability experiments, with a
-  strict optional full-sweep archive path.
-- `04_representations.ipynb`: live reduced N-MNIST and EEG conv2 representation
-  workflows, plus explicit source-download and optional archive paths.
+**No third-party dataset samples are distributed with this package.** MNIST, Fashion-MNIST,
+N-MNIST, SHD and DVS128 Gesture each carry their own upstream terms, which this project's MIT
+licence does not grant. `tools/prepare_data.py` downloads them from their own sources into
+`~/.cache/mnn-torch` — outside the tree, and never copied back into it.
 
-Together they catalogue 17 first-party figures: eight used by the accompanying
-manuscript, eight manuscript-adjacent figures, and two additional contextual
-figures. Every figure record includes its data provenance and claim status.
-Summary-only tables are never expanded into seed observations or plotted as
-regenerated results. Quantitative outputs require measured records, genuine live
-runs, or validated per-seed archives. Panels whose original runner or seed arrays
-do not survive are displayed as read-only references and cannot be saved.
+`archived` needs none of them. See **[THIRD_PARTY_DATA.md](THIRD_PARTY_DATA.md)** for each source,
+its terms and the selection rules; `--list` prints what a command would build, and where:
 
-The default `reduced` static MNIST panels are generated live by the real `MSNN`
-and `MCSNN` classes from deterministic 512-example train/test subsets over six
-epochs using the publication model's ten simulation steps;
-they are labelled as reduced validation rather than publication evidence. The
-`smoke` profile likewise executes real model forwards on a tiny offline fixture.
-Only `publication` replays the committed long-run
-[`data/devicefixed_data.json`](data/devicefixed_data.json) archive.
-Its adjacent [schema note](data/devicefixed_data.README.md) documents the
-three-seed, twelve-epoch record. Set `MNN_GENERATE_STATIC_ARCHIVE=1` only to
-persist an explicitly selected live run. Alternate device and architecture
-views in the first notebook are hidden by
-default; set `MNN_SHOW_CONTEXT_FIGURES=1` to render them. The generated
-single-neuron SNN schematic remains part of the default reading flow.
-
-The homeostasis architecture-dependence panel is generated live by default. It
-runs paired homeostasis-off/on `MSNN` experiments on genuine MNIST and
-Fashion-MNIST samples and a paired `TemporalMCSNN` experiment on deterministic
-moving-MNIST clips. Three reduced seeds produce the displayed deltas and
-bootstrap intervals. The curated source fixture is under `data/fixtures`; the
-published 20-seed aggregate remains a distinct `publication` replay and is
-never expanded into synthetic seed observations.
-
-The temporal notebook likewise runs live by default. It trains the real
-`TemporalMSNN` and `TemporalMCSNN` implementations on deterministic reduced
-samples from MNIST, N-MNIST, SHD, and DVS Gesture, evaluates the trained models
-over retention delays, and runs sample-level `DeviceLeaky`/`AdaptiveLeaky`
-store-recall trials. The event fixture contains genuine source samples framed
-into six time bins; its deliberately small 12-per-class/8-per-class
-repartition is documented in [`data/fixtures/README.md`](data/fixtures/README.md).
-These outputs are reduced mechanism validation, not the manuscript's full
-benchmark scores. To replay a provenance-complete full-sweep archive instead,
-place it at `data/results/temporal_seed_archive.json`, set
-`MNN_USE_TEMPORAL_ARCHIVE=1`, and use the `publication` profile. Missing or
-aggregate-only seed evidence is rejected rather than synthesized.
-
-Each notebook exposes the same controls near the top:
-
-```python
-RUN_PROFILE = "reduced"       # reduced | publication | smoke
-DEVICE = "auto"               # CUDA, then MPS, then CPU
-WORKERS = "auto"
-SAVE_FIGURES = False
-OUTPUT_DIR = ...
-OVERWRITE = False
-RUN_EXTERNAL_DATA = False
-ALLOW_DATA_DOWNLOADS = False
+```bash
+uv sync --extra datasets
+uv run python tools/prepare_data.py reduced --list
 ```
 
-- `reduced` renders measured evidence and runs bounded sample-level validation
-  experiments where practical.
-- `publication` renders measured records and validated sample archives without
-  launching expensive reruns; full archive generation is explicitly opt-in.
-- `smoke` is the minimal offline profile used by automated checks.
+The subsets are defined by a rule, not by a stored list of indices: images take the first 100
+training and 50 test examples of each class; the event datasets take the first 20 test examples of
+each class, split 12 train / 8 test. `data/datasets.json` keeps the preprocessing dimensions — bin
+counts, frame geometry, class counts — which describe the transformation rather than the data.
 
-Figures are always displayed inline. Nothing is written unless
-`SAVE_FIGURES=True`; existing files and manuscript directories additionally
-require explicit overwrite permission. Reference-only images and missing-data
-placeholders cannot be exported as regenerated evidence.
+| cache | frame shape | binning | `published` train | test | read densely or convolutionally |
+|---|---|---|---|---|---|
+| `nmnist_frames.npz` | 8x2x17x17 | 8 bins, 17x17 at spatial_factor 0.5 | 10000 | 5000 | both |
+| `shd_frames.npz` | 50x700 | 50 bins, 700 channels | 6000 | 2000 | densely |
+| `dvsgesture_frames.npz` | 12x2x32x32 | 12 bins, 32x32 | 1176 | 288 | convolutionally |
 
-## Representation data
+**DVS128 Gesture must be fetched by hand**: tonic 1.6.0's URL for it is dead. `prepare_data.py`
+prints the two archive names, their checksums and where to put them. Its stages cannot run until it
+is supplied; nothing else is affected, because the geometry gate checks only the datasets the
+stages in that run read.
 
-N-MNIST and EEG representation figures run offline by default from committed,
-class-balanced samples of the genuine upstream datasets. The notebook trains
-the actual `TemporalMCSNN` and `MCSNN` models and extracts second-convolution
-spikes live. The small repartitions and single seed are explicitly labelled
-reduced validation.
+Frames are `uint8` and **binary** (presence per bin per channel, not counts), bit-packed with
+`numpy.packbits`, which the loader reverses; the loader applies `10*log1p(x)/log(256)` on read, and
+that encoding is not stored. The `geometry` stage checks whatever it finds against the registry
+before anything trains.
 
-Full source downloads are optional and never implicit. Install the `external`
-extra and set both `MNN_ALLOW_DATA_DOWNLOADS=1` and
-`MNN_DOWNLOAD_REPRESENTATION_DATA=1` to obtain them using the instructions and
-download code inside the notebook. A provenance-complete long-run feature
-archive can be replayed with `MNN_USE_REPRESENTATION_ARCHIVE=1`; malformed or
-incomplete archives are rejected.
+## Scope
 
-## Repository layout
-
-```text
-src/mnn_torch/   models, layers, device effects, and data interfaces
-experiments/     publication-reproduction notebooks and their manifests
-data/            measured fixtures and optional local datasets/caches
-tests/           package and reproduction-contract checks
-```
-
-## Citation and licence
-
-Citation metadata is provided in [`CITATION.cff`](CITATION.cff). The software is
-released under the MIT licence; see [`LICENSE`](LICENSE).
+The device records come from single contacts measured in single sessions, so their spread bounds
+repeatability within a session and says nothing about variation between devices. The networks are
+simulated. No classification was performed in hardware. Where a result depends on a criterion, a
+readout rule or a delay grid, that dependence is a property of the measurement and is reported
+with it.

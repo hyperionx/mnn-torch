@@ -19,3 +19,16 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+--------------------------------------------------------------------------------
+
+SCOPE
+
+The licence above covers this project's code and this project's own data: the
+measured device traces and the training and delayed-classification results in
+data/.
+
+It does not cover third-party datasets. No sample of MNIST, Fashion-MNIST,
+N-MNIST, SHD or DVS128 Gesture is distributed with this package. The preparation
+commands download them from their own sources, after which each remains subject
+to its upstream terms. See THIRD_PARTY_DATA.md.

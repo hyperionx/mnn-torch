@@ -1,0 +1,256 @@
+{
+ "about": "Training with the measured device nonidealities in the loop, against an ideal-conductance control, and the paired firing-rate homeostasis result.",
+ "arrays": {
+  "acc_hist": {
+   "dtype": "float64",
+   "shape": [
+    2,
+    2,
+    3,
+    12
+   ]
+  },
+  "archs": {
+   "dtype": "<U4",
+   "shape": [
+    2
+   ]
+  },
+  "conditions": {
+   "dtype": "<U13",
+   "shape": [
+    2
+   ]
+  },
+  "homeo_datasets": {
+   "dtype": "<U13",
+   "shape": [
+    2
+   ]
+  },
+  "homeo_off": {
+   "dtype": "float64",
+   "shape": [
+    2,
+    20
+   ]
+  },
+  "homeo_on": {
+   "dtype": "float64",
+   "shape": [
+    2,
+    20
+   ]
+  },
+  "homeo_seeds": {
+   "dtype": "int64",
+   "shape": [
+    20
+   ]
+  },
+  "loss_hist": {
+   "dtype": "float64",
+   "shape": [
+    2,
+    2,
+    3,
+    12
+   ]
+  },
+  "mechanism_conv2_spike_rates": {
+   "dtype": "float32",
+   "shape": [
+    8,
+    8
+   ]
+  },
+  "mechanism_predictions_homeo": {
+   "dtype": "int64",
+   "shape": [
+    128
+   ]
+  },
+  "mechanism_predictions_no_homeo": {
+   "dtype": "int64",
+   "shape": [
+    128
+   ]
+  },
+  "mechanism_targets_homeo": {
+   "dtype": "int64",
+   "shape": [
+    128
+   ]
+  },
+  "mechanism_targets_no_homeo": {
+   "dtype": "int64",
+   "shape": [
+    128
+   ]
+  },
+  "seeds": {
+   "dtype": "int64",
+   "shape": [
+    3
+   ]
+  }
+ },
+ "axes": {
+  "acc_hist": [
+   "arch",
+   "condition",
+   "seed",
+   "epoch"
+  ],
+  "homeo_off": [
+   "dataset",
+   "seed"
+  ],
+  "homeo_on": [
+   "dataset",
+   "seed"
+  ],
+  "loss_hist": [
+   "arch",
+   "condition",
+   "seed",
+   "epoch"
+  ]
+ },
+ "config": {
+  "archs": [
+   "fc",
+   "conv"
+  ],
+  "batch_size": 64,
+  "beta": 0.95,
+  "conditions": {
+   "ideal": "ideal=True",
+   "memristive_pf": "nonlinear Poole-Frenkel I-V with frozen device variability"
+  },
+  "conv1": 12,
+  "conv2": 64,
+  "conv_kernels": 5,
+  "dataset": "mnist",
+  "device": "cpu",
+  "disturb_probability": 0.5,
+  "disturb_sigma_g": 0.5,
+  "epochs": 12,
+  "lr": 0.0005,
+  "max_pooling": 2,
+  "num_hidden": 100,
+  "num_steps": 10,
+  "profile": "publication",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "test_subset": null,
+  "train_subset": null
+ },
+ "final_epoch_mean": {
+  "conv|ideal": 97.66292735042735,
+  "conv|memristive_pf": 87.30635683760686,
+  "fc|ideal": 94.94190705128204,
+  "fc|memristive_pf": 85.75721153846153
+ },
+ "homeostasis": {
+  "axes": [
+   "dataset",
+   "seed"
+  ],
+  "benefit": {
+   "fashion-mnist": {
+    "ci95": [
+     3.0972782258064506,
+     6.108870967741934
+    ],
+    "mean": 4.455645161290321
+   },
+   "mnist": {
+    "ci95": [
+     1.9657258064516128,
+     3.278729838709677
+    ],
+    "mean": 2.5781249999999987
+   }
+  },
+  "config": {
+   "arms": "homeostasis_dropout False vs True",
+   "batch_size": 64,
+   "datasets": [
+    "mnist",
+    "fashion-mnist"
+   ],
+   "device": "cpu",
+   "epochs": 6,
+   "interval": "percentile bootstrap over paired per-seed differences",
+   "interval_n_boot": 10000,
+   "interval_seed": 0,
+   "lr": 0.0005,
+   "num_steps": 8,
+   "prob": 0.0,
+   "profile": "publication",
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+   ],
+   "stuck_polarity": null,
+   "test_subset": 2000,
+   "train_subset": 6000
+  },
+  "derivable": {
+   "per_seed_benefit": "homeo_on - homeo_off, exactly"
+  },
+  "source": "dense_homeostasis.json",
+  "source_note": "the producer output this block was consolidated from. It is NOT shipped: it is an intermediate of the campaign, and the arrays it produced travel here. The digest pins which intermediate they came from.",
+  "wall_seconds": 525.0121788978577
+ },
+ "mechanism": {
+  "IS_NOT_A_PUBLICATION_RESULT": "this artefact's own metadata records profile='reduced', epochs=1 and a 4/8-channel MCSNN taking a single optimisation step. It illustrates the mechanism; it is not evidence and no number is quoted from it.",
+  "provenance": {
+   "batch_size": 32,
+   "conv_weight_scale": 2.0,
+   "dataset": "MNIST test split",
+   "device": "cpu",
+   "disturb_mode": "device_fixed",
+   "epochs": 1,
+   "fault_probability": 0.8,
+   "feature_loss": 2.3408682346343994,
+   "feature_model": "MCSNN(4,8 conv channels; one genuine optimisation step)",
+   "feature_sample_index": 5,
+   "num_steps": 8,
+   "profile": "reduced",
+   "schema_version": 1,
+   "seed": 0,
+   "stuck_polarity": "on",
+   "test_subset": 128,
+   "train_subset": 256
+  },
+  "source": "data/results/homeostasis_sample_archive.npz",
+  "source_note": "the producer output this block was consolidated from; not shipped, and its arrays travel here"
+ },
+ "provenance": {
+  "static.json": "e3e19c603b865ba45cfc64ba66a5bd8afc1f1e1deaf72a5beef36c74807f4565",
+  "static.npz": "7850112f76ee330a95d461400a2dd84b4d7bea1f4ac1e109e20e6e82c322b713"
+ }
+}
